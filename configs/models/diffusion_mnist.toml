@@ -1,0 +1,6 @@
+task = "diffusion"
+model_name = "simple_denoiser"
+
+[params]
+hidden_channels = 64
+max_timesteps = 1000

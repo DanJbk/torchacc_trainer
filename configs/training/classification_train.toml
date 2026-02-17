@@ -1,0 +1,19 @@
+task = "classification"
+model_config_path = "../models/classification_mnist.toml"
+output_dir = "../../runs/classification"
+
+num_epochs = 5
+batch_size = 64
+eval_batch_size = 128
+learning_rate = 0.001
+weight_decay = 0.0
+num_workers = 2
+scheduler_name = "step_lr"
+scheduler_step_size = 2
+scheduler_gamma = 0.5
+checkpoint_every_n_epochs = 1
+visualization_num_samples = 8
+seed = 42
+
+# Example:
+# resume_from_checkpoint = "../../runs/classification/checkpoints/latest.pt"
