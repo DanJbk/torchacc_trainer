@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+import warnings
 
 import tomllib
 
@@ -27,14 +28,23 @@ class TrainingConfig:
     scheduler_name: str = "step_lr"
     scheduler_step_size: int = 2
     scheduler_gamma: float = 0.5
+    warmup_epochs: int = 0
+    warmup_start_factor: float = 0.1
     eval_batch_size: int | None = None
     seed: int = 42
+    use_ema: bool = False
+    ema_decay: float = 0.99
+    ema_evaluate_during_training: bool = True
     diffusion_num_timesteps: int = 100
     visualization_num_samples: int = 8
+    task_callbacks: tuple[str, ...] = ()
+    loss_name: str | None = None
+    loss_params: dict[str, Any] = field(default_factory=dict)
 
 
 REQUIRED_MODEL_FIELDS = ("task", "model_name")
 REQUIRED_TRAINING_FIELDS = ("task", "model_config_path", "output_dir")
+_TRAINING_FIELD_NAMES = set(TrainingConfig.__dataclass_fields__.keys())
 
 
 def _read_toml(path: Path) -> dict[str, Any]:
@@ -64,9 +74,41 @@ def _resolve_path(value: str, base_dir: Path) -> Path:
     return path
 
 
+def _parse_task_callbacks(value: Any) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise ValueError("task_callbacks must be a list of strings")
+
+    parsed: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise ValueError("task_callbacks must contain only strings")
+        parsed.append(item.strip().lower())
+    return tuple(parsed)
+
+
+def _parse_loss_params(value: Any) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("loss_params must be a table/dict")
+    return dict(value)
+
+
+def _parse_loss_name(value: Any) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("loss_name must be a string")
+    parsed = value.strip().lower()
+    return parsed or None
+
+
 def load_configs(training_config_path: str) -> tuple[TrainingConfig, ModelConfig, dict[str, Any], dict[str, Any]]:
     training_path = Path(training_config_path).resolve()
     training_raw = _read_toml(training_path)
+
     _ensure_required(training_raw, REQUIRED_TRAINING_FIELDS, training_path)
 
     model_config_path = _resolve_path(training_raw["model_config_path"], training_path.parent)
@@ -87,14 +129,22 @@ def load_configs(training_config_path: str) -> tuple[TrainingConfig, ModelConfig
         scheduler_name=str(training_raw.get("scheduler_name", "step_lr")).lower(),
         scheduler_step_size=int(training_raw.get("scheduler_step_size", 2)),
         scheduler_gamma=float(training_raw.get("scheduler_gamma", 0.5)),
+        warmup_epochs=int(training_raw.get("warmup_epochs", 0)),
+        warmup_start_factor=float(training_raw.get("warmup_start_factor", 0.1)),
         eval_batch_size=(
             int(training_raw["eval_batch_size"])
             if "eval_batch_size" in training_raw
             else None
         ),
         seed=int(training_raw.get("seed", 42)),
+        use_ema=bool(training_raw.get("use_ema", False)),
+        ema_decay=float(training_raw.get("ema_decay", 0.99)),
+        ema_evaluate_during_training=bool(training_raw.get("ema_evaluate_during_training", True)),
         diffusion_num_timesteps=int(training_raw.get("diffusion_num_timesteps", 100)),
         visualization_num_samples=int(training_raw.get("visualization_num_samples", 8)),
+        task_callbacks=_parse_task_callbacks(training_raw.get("task_callbacks")),
+        loss_name=_parse_loss_name(training_raw.get("loss_name")),
+        loss_params=_parse_loss_params(training_raw.get("loss_params")),
     )
 
     model_cfg = ModelConfig(

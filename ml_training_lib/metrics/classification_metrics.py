@@ -1,4 +1,5 @@
 import torch
+from typing import Any
 
 from .base import SimpleMetricLogger
 
@@ -27,3 +28,13 @@ class ClassificationMetrics:
         batch_size = int(targets.shape[0])
         self.eval.update("loss", float(loss), n=batch_size)
         self.eval.update("accuracy", correct / max(batch_size, 1), n=batch_size)
+
+    def state_dict(self) -> dict[str, Any]:
+        return {
+            "train": self.train.state_dict(),
+            "eval": self.eval.state_dict(),
+        }
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.train.load_state_dict(state.get("train", {}))
+        self.eval.load_state_dict(state.get("eval", {}))

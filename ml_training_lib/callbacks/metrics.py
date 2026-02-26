@@ -1,6 +1,9 @@
+from typing import Any
+
 from pytorch_accelerated.callbacks import TrainerCallback
 
 from ml_training_lib.metrics import ClassificationMetrics, DiffusionMetrics, SegmentationMetrics
+from ml_training_lib.state import StatefulComponent
 
 
 def _update_run_history(trainer, prefix: str, metrics: dict) -> None:
@@ -8,7 +11,7 @@ def _update_run_history(trainer, prefix: str, metrics: dict) -> None:
         trainer.run_history.update_metric(f"{prefix}_{key}", float(value))
 
 
-class ClassificationMetricsCallback(TrainerCallback):
+class ClassificationMetricsCallback(TrainerCallback, StatefulComponent):
     def __init__(self) -> None:
         super().__init__()
         self.metrics = ClassificationMetrics()
@@ -43,8 +46,14 @@ class ClassificationMetricsCallback(TrainerCallback):
         trainer.latest_eval_loss = trainer.epoch_eval_metrics.get("loss", 0.0)
         _update_run_history(trainer, "eval", trainer.epoch_eval_metrics)
 
+    def state_dict(self) -> dict[str, Any]:
+        return {"metrics": self.metrics.state_dict()}
 
-class SegmentationMetricsCallback(TrainerCallback):
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.metrics.load_state_dict(state.get("metrics", {}))
+
+
+class SegmentationMetricsCallback(TrainerCallback, StatefulComponent):
     def __init__(self, threshold: float = 0.5) -> None:
         super().__init__()
         self.metrics = SegmentationMetrics(threshold=threshold)
@@ -79,8 +88,14 @@ class SegmentationMetricsCallback(TrainerCallback):
         trainer.latest_eval_loss = trainer.epoch_eval_metrics.get("loss", 0.0)
         _update_run_history(trainer, "eval", trainer.epoch_eval_metrics)
 
+    def state_dict(self) -> dict[str, Any]:
+        return {"metrics": self.metrics.state_dict()}
 
-class DiffusionMetricsCallback(TrainerCallback):
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.metrics.load_state_dict(state.get("metrics", {}))
+
+
+class DiffusionMetricsCallback(TrainerCallback, StatefulComponent):
     def __init__(self) -> None:
         super().__init__()
         self.metrics = DiffusionMetrics()
@@ -114,3 +129,9 @@ class DiffusionMetricsCallback(TrainerCallback):
         trainer.epoch_eval_metrics = self.metrics.eval.snapshot()
         trainer.latest_eval_loss = trainer.epoch_eval_metrics.get("loss", 0.0)
         _update_run_history(trainer, "eval", trainer.epoch_eval_metrics)
+
+    def state_dict(self) -> dict[str, Any]:
+        return {"metrics": self.metrics.state_dict()}
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.metrics.load_state_dict(state.get("metrics", {}))

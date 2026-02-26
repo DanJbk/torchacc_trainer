@@ -11,8 +11,9 @@ def parse_args():
 
 
 def main() -> None:
-    args = parse_args()
-    training_cfg, model_cfg, training_cfg_dict, model_cfg_dict = load_configs(args.training_config_path)
+    # args = parse_args()
+    # training_cfg, model_cfg, training_cfg_dict, model_cfg_dict = load_configs(args.training_config_path)
+    training_cfg, model_cfg, training_cfg_dict, model_cfg_dict = load_configs("/Users/danielk/Documents/projects_dev/ml_training_repo/configs/training/segmentation_train.toml")
 
     if training_cfg.task != "segmentation":
         raise ValueError(f"Expected task='segmentation', got '{training_cfg.task}'")

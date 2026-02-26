@@ -2,7 +2,7 @@ task = "diffusion"
 model_config_path = "../models/diffusion_mnist.toml"
 output_dir = "../../runs/diffusion"
 
-num_epochs = 5
+num_epochs = 20
 batch_size = 64
 eval_batch_size = 128
 learning_rate = 0.001
@@ -11,10 +11,23 @@ num_workers = 2
 scheduler_name = "step_lr"
 scheduler_step_size = 2
 scheduler_gamma = 0.5
+warmup_epochs = 0
+warmup_start_factor = 0.1
 checkpoint_every_n_epochs = 1
 diffusion_num_timesteps = 100
 visualization_num_samples = 4
+task_callbacks = ["visualization_diffusion", "metrics_diffusion"] # "train_health"
 seed = 42
+
+# Optional loss constructor override
+# loss_name = "mse"
+# loss_params = { reduction = "mean" }
+
+# EMA options
+use_ema = false
+ema_decay = 0.99
+ema_evaluate_during_training = true
 
 # Example:
 # resume_from_checkpoint = "../../runs/diffusion/checkpoints/latest.pt"
+# resume_from_checkpoint = "../../runs/diffusion/checkpoints/best.pt"

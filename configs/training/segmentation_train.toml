@@ -11,9 +11,21 @@ num_workers = 2
 scheduler_name = "step_lr"
 scheduler_step_size = 2
 scheduler_gamma = 0.5
+warmup_epochs = 0
+warmup_start_factor = 0.1
 checkpoint_every_n_epochs = 1
 visualization_num_samples = 4
+task_callbacks = ["metrics_segmentation", "train_health", "visualization_segmentation"]
 seed = 42
 
+# Optional loss constructor override
+loss_name = "bce_with_logits"
+loss_params = { reduction = "mean" }
+
+# EMA options
+use_ema = false
+ema_decay = 0.99
+ema_evaluate_during_training = true
+
 # Example:
-# resume_from_checkpoint = "../../runs/segmentation/checkpoints/latest.pt"
+resume_from_checkpoint = "../../runs/segmentation/checkpoints/latest.pt"

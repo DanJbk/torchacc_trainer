@@ -1,4 +1,5 @@
 import torch
+from typing import Any
 
 from .base import SimpleMetricLogger
 
@@ -38,3 +39,15 @@ class SegmentationMetrics:
 
     def update_eval(self, loss: float, logits: torch.Tensor, targets: torch.Tensor) -> None:
         self._update(self.eval, loss, logits, targets)
+
+    def state_dict(self) -> dict[str, Any]:
+        return {
+            "threshold": float(self.threshold),
+            "train": self.train.state_dict(),
+            "eval": self.eval.state_dict(),
+        }
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.threshold = float(state.get("threshold", self.threshold))
+        self.train.load_state_dict(state.get("train", {}))
+        self.eval.load_state_dict(state.get("eval", {}))

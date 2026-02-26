@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass
@@ -15,6 +16,18 @@ class RunningMetric:
     @property
     def average(self) -> float:
         return self.total / self.count if self.count else 0.0
+
+    def state_dict(self) -> dict[str, Any]:
+        return {
+            "total": float(self.total),
+            "count": int(self.count),
+            "last": float(self.last),
+        }
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        self.total = float(state.get("total", self.total))
+        self.count = int(state.get("count", self.count))
+        self.last = float(state.get("last", self.last))
 
 
 class SimpleMetricLogger:
@@ -43,3 +56,16 @@ class SimpleMetricLogger:
 
     def snapshot(self) -> dict[str, float]:
         return {name: metric.average for name, metric in self._metrics.items()}
+
+    def state_dict(self) -> dict[str, Any]:
+        return {
+            "metrics": {name: metric.state_dict() for name, metric in self._metrics.items()},
+        }
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        metric_states = state.get("metrics", {})
+        self._metrics = {}
+        for name, metric_state in metric_states.items():
+            metric = RunningMetric()
+            metric.load_state_dict(metric_state)
+            self._metrics[name] = metric
