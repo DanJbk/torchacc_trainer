@@ -44,9 +44,11 @@ def test_checkpoint_metadata_contains_component_states() -> None:
     trainer = SimpleNamespace(
         run_history=SimpleNamespace(current_epoch=3),
         latest_train_loss=1.23,
-        latest_eval_loss=0.87,
+        latest_model_eval_loss=0.87,
+        latest_ema_eval_loss=0.66,
         epoch_train_metrics={"loss": 1.23, "accuracy": 0.4},
-        epoch_eval_metrics={"loss": 0.87, "accuracy": 0.5},
+        epoch_model_eval_metrics={"loss": 0.87, "accuracy": 0.5},
+        epoch_ema_eval_metrics={"loss": 0.66, "accuracy": 0.45},
         _interrupted_phase="train",
         _train_batches_completed_in_epoch=9,
         callback_handler=SimpleNamespace(callbacks=[stateful]),
@@ -63,7 +65,8 @@ def test_checkpoint_metadata_contains_component_states() -> None:
 
     assert metadata["epoch"] == 3
     assert metadata["latest_train_loss"] == 1.23
-    assert metadata["latest_eval_loss"] == 0.87
+    assert metadata["latest_model_eval_loss"] == 0.87
+    assert metadata["latest_ema_eval_loss"] == 0.66
     assert metadata["interrupted_phase"] == "train"
     assert metadata["train_batches_completed_in_epoch"] == 9
     assert metadata["training_config"] == {"task": "classification"}

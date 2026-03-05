@@ -8,7 +8,6 @@ from typing import Any
 import numpy as np
 import torch
 from pytorch_accelerated.callbacks import (
-    LogMetricsCallback,
     MoveModulesToDeviceCallback,
     PrintProgressCallback,
     TerminateOnNaNCallback,
@@ -18,6 +17,7 @@ from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR, ExponentialLR, LinearLR, SequentialLR, StepLR
 
 from ml_training_lib.callbacks import (
+    EvalCadenceCallback,
     LogAndPrintMetricsCallback,
     EpochProgressCallback,
     ResumeFromCheckpointCallback,
@@ -314,6 +314,13 @@ def build_common_callbacks(
     task_callbacks: tuple[Any, ...],
     extra_callbacks: tuple[Any, ...] = (),
 ):
+    if training_cfg.evaluate_model_every_n_epochs > 0:
+        checkpoint_watch_metric: str | None = "model_eval_loss_epoch"
+    elif training_cfg.use_ema and training_cfg.evaluate_ema_model_every_n_epochs > 0:
+        checkpoint_watch_metric = "ema_eval_loss_epoch"
+    else:
+        checkpoint_watch_metric = None
+
     callbacks = [
         MoveModulesToDeviceCallback,
         TerminateOnNaNCallback,
@@ -321,11 +328,17 @@ def build_common_callbacks(
     ]
     callbacks.extend(task_callbacks)
     callbacks.extend(extra_callbacks)
+    callbacks.append(
+        EvalCadenceCallback(
+            evaluate_model_every_n_epochs=training_cfg.evaluate_model_every_n_epochs,
+        )
+    )
     if training_cfg.use_ema:
         callbacks.append(
             StatefulModelEmaCallback(
                 decay=training_cfg.ema_decay,
-                evaluate_during_training=training_cfg.ema_evaluate_during_training,
+                evaluate_during_training=False,
+                evaluate_every_n_epochs=training_cfg.evaluate_ema_model_every_n_epochs,
                 save_path=str(Path(training_cfg.output_dir) / "checkpoints" / "ema_model.pt"),
             )
         )
@@ -340,7 +353,7 @@ def build_common_callbacks(
             save_every_n_epochs=training_cfg.checkpoint_every_n_epochs,
             training_config_dict=training_config_dict,
             model_config_dict=model_config_dict,
-            watch_metric="eval_loss_epoch",
+            watch_metric=checkpoint_watch_metric,
         )
     )
     callbacks.append(

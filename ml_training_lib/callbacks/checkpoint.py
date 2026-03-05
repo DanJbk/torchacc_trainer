@@ -196,9 +196,14 @@ class ResumeFromCheckpointCallback(TrainerCallback):
         _restore_component_states(trainer, checkpoint.get("component_states", {}))
 
         trainer.latest_train_loss = float(checkpoint.get("latest_train_loss", 0.0))
-        trainer.latest_eval_loss = float(checkpoint.get("latest_eval_loss", 0.0))
+        trainer.latest_model_eval_loss = float(checkpoint.get("latest_model_eval_loss", 0.0))
+        trainer.latest_ema_eval_loss = float(checkpoint.get("latest_ema_eval_loss", 0.0))
         trainer.epoch_train_metrics = dict(checkpoint.get("epoch_train_metrics", {}))
-        trainer.epoch_eval_metrics = dict(checkpoint.get("epoch_eval_metrics", {}))
+        trainer.epoch_model_eval_metrics = dict(
+            checkpoint.get("epoch_model_eval_metrics", {})
+        )
+        trainer.epoch_ema_eval_metrics = dict(checkpoint.get("epoch_ema_eval_metrics", {}))
+        trainer.epoch_eval_metrics = dict(trainer.epoch_model_eval_metrics)
 
         checkpoint_epoch = int(checkpoint.get("epoch", 0))
         interrupted_phase = checkpoint.get("interrupted_phase")
@@ -252,17 +257,19 @@ class SaveModelWithMetadataCallback(SaveBestModelCallback, StatefulComponent):
         save_every_n_epochs: int,
         training_config_dict: dict[str, Any],
         model_config_dict: dict[str, Any],
-        watch_metric: str = "eval_loss_epoch",
+        watch_metric: str | None = "model_eval_loss_epoch",
     ) -> None:
         self.checkpoint_dir = checkpoint_dir
         self.save_every_n_epochs = max(int(save_every_n_epochs), 1)
         self.training_config_dict = dict(training_config_dict)
         self.model_config_dict = dict(model_config_dict)
         self.git_state: dict[str, Any] = {}
+        self._watch_metric_name = watch_metric
+        self._watch_metric_enabled = watch_metric is not None
 
         super().__init__(
             save_path=str(checkpoint_dir / "best.pt"),
-            watch_metric=watch_metric,
+            watch_metric=watch_metric if watch_metric is not None else "__disabled_watch_metric__",
             greater_is_better=False,
             reset_on_train=True,
             save_optimizer=True,
@@ -298,9 +305,17 @@ class SaveModelWithMetadataCallback(SaveBestModelCallback, StatefulComponent):
         return {
             "epoch": int(current_epoch(trainer)),
             "latest_train_loss": float(getattr(trainer, "latest_train_loss", 0.0)),
-            "latest_eval_loss": float(getattr(trainer, "latest_eval_loss", 0.0)),
+            "latest_model_eval_loss": float(
+                getattr(trainer, "latest_model_eval_loss", 0.0)
+            ),
+            "latest_ema_eval_loss": float(getattr(trainer, "latest_ema_eval_loss", 0.0)),
             "epoch_train_metrics": dict(getattr(trainer, "epoch_train_metrics", {})),
-            "epoch_eval_metrics": dict(getattr(trainer, "epoch_eval_metrics", {})),
+            "epoch_model_eval_metrics": dict(
+                getattr(trainer, "epoch_model_eval_metrics", {})
+            ),
+            "epoch_ema_eval_metrics": dict(
+                getattr(trainer, "epoch_ema_eval_metrics", {})
+            ),
             "interrupted_phase": getattr(trainer, "_interrupted_phase", None),
             "train_batches_completed_in_epoch": int(
                 getattr(trainer, "_train_batches_completed_in_epoch", 0)
@@ -339,11 +354,12 @@ class SaveModelWithMetadataCallback(SaveBestModelCallback, StatefulComponent):
         checkpoint_state.update(
             {
                 "loss": float(self.best_metric),
-                str(self.watch_metric): float(self.best_metric),
                 "best_metric": float(self.best_metric),
                 "best_metric_epoch": int(self.best_metric_epoch),
             }
         )
+        if self._watch_metric_name is not None:
+            checkpoint_state[str(self._watch_metric_name)] = float(self.best_metric)
         _save_checkpoint_file(
             trainer=trainer,
             save_path=Path(self.save_path),
@@ -354,6 +370,17 @@ class SaveModelWithMetadataCallback(SaveBestModelCallback, StatefulComponent):
 
     def on_training_run_epoch_end(self, trainer, **kwargs):
         self._save_latest_and_periodic(trainer)
+
+        if not self._watch_metric_enabled:
+            return
+        if self._watch_metric_name == "model_eval_loss_epoch" and not bool(
+            getattr(trainer, "_model_eval_ran_this_epoch", False)
+        ):
+            return
+        if self._watch_metric_name == "ema_eval_loss_epoch" and not bool(
+            getattr(trainer, "_ema_eval_ran_this_epoch", False)
+        ):
+            return
 
         previous_best_metric = self.best_metric
         previous_best_epoch = self.best_metric_epoch

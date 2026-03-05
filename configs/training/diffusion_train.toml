@@ -26,7 +26,8 @@ seed = 42
 # EMA options
 use_ema = true
 ema_decay = 0.99
-ema_evaluate_during_training = true
+evaluate_model_every_n_epochs = 1
+evaluate_ema_model_every_n_epochs = 2
 
 # Example:
 # resume_from_checkpoint = "../../runs/diffusion_20260305_181711/checkpoints/latest.pt"

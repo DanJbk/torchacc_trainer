@@ -79,7 +79,7 @@ def test_classification_training_smoke(monkeypatch: pytest.MonkeyPatch, tmp_path
     assert (checkpoint_dir / "epoch_1.pt").exists()
     assert (checkpoint_dir / "best.pt").exists()
     assert float(getattr(trainer, "latest_train_loss", 0.0)) > 0.0
-    assert float(getattr(trainer, "latest_eval_loss", 0.0)) > 0.0
+    assert float(getattr(trainer, "latest_model_eval_loss", 0.0)) > 0.0
 
 
 @pytest.mark.parametrize("num_train,num_eval", [(24, 8)])
@@ -121,7 +121,7 @@ def test_segmentation_training_smoke(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert (checkpoint_dir / "epoch_1.pt").exists()
     assert (checkpoint_dir / "best.pt").exists()
     assert float(getattr(trainer, "latest_train_loss", 0.0)) > 0.0
-    assert float(getattr(trainer, "latest_eval_loss", 0.0)) > 0.0
+    assert float(getattr(trainer, "latest_model_eval_loss", 0.0)) > 0.0
 
 
 @pytest.mark.parametrize("num_train,num_eval", [(24, 8)])
@@ -161,4 +161,4 @@ def test_diffusion_training_smoke(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     assert (checkpoint_dir / "epoch_1.pt").exists()
     assert (checkpoint_dir / "best.pt").exists()
     assert float(getattr(trainer, "latest_train_loss", 0.0)) > 0.0
-    assert float(getattr(trainer, "latest_eval_loss", 0.0)) > 0.0
+    assert float(getattr(trainer, "latest_model_eval_loss", 0.0)) > 0.0

@@ -6,9 +6,10 @@ from ml_training_lib.state import StatefulComponent
 
 
 class StatefulModelEmaCallback(ModelEmaCallback, StatefulComponent):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, evaluate_every_n_epochs: int = 2, **kwargs):
         super().__init__(*args, **kwargs)
         self._pending_ema_state_dict: dict[str, Any] | None = None
+        self.evaluate_every_n_epochs = max(int(evaluate_every_n_epochs), 0)
 
     def state_dict(self) -> dict[str, Any]:
         state: dict[str, Any] = {
@@ -37,7 +38,37 @@ class StatefulModelEmaCallback(ModelEmaCallback, StatefulComponent):
 
     def on_training_run_start(self, trainer, **kwargs):
         super().on_training_run_start(trainer, **kwargs)
+        trainer._ema_eval_ran_this_epoch = False
 
         if self._pending_ema_state_dict is not None:
             self.ema_model.module.load_state_dict(self._pending_ema_state_dict)
             self._pending_ema_state_dict = None
+
+    def on_training_run_epoch_end(self, trainer, **kwargs):
+        trainer._ema_eval_ran_this_epoch = False
+        model = trainer.model
+        run_history = getattr(trainer, "run_history", None)
+        previous_prefix = ""
+        if run_history is not None:
+            previous_prefix = str(getattr(run_history, "metric_name_prefix", ""))
+
+        trainer.model = self.ema_model.module
+        try:
+            if self.evaluate_every_n_epochs > 0:
+                epoch = int(getattr(getattr(trainer, "run_history", None), "current_epoch", 1))
+                if epoch % self.evaluate_every_n_epochs == 0:
+                    trainer._current_eval_target = "ema"
+                    trainer._ema_eval_ran_this_epoch = True
+                    if run_history is not None:
+                        run_history.set_metric_name_prefix("ema_")
+                    trainer._run_eval_epoch(trainer._eval_dataloader)
+                    if run_history is not None:
+                        run_history.set_metric_name_prefix(previous_prefix)
+                    trainer._current_eval_target = None
+
+            super().on_training_run_epoch_end(trainer)
+        finally:
+            if run_history is not None:
+                run_history.set_metric_name_prefix(previous_prefix)
+            trainer._current_eval_target = None
+            trainer.model = model

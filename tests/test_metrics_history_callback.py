@@ -12,6 +12,7 @@ def _trainer(epoch: int = 1):
         run_config=SimpleNamespace(is_local_process_zero=True),
         run_history=SimpleNamespace(current_epoch=epoch),
         _current_train_skip_batches=0,
+        _current_eval_target="model",
     )
 
 
@@ -43,6 +44,8 @@ def test_metrics_history_callback_writes_npz_and_jsonl(tmp_path: Path) -> None:
     assert len(npz_data["eval_steps"]) == 1
     assert len(npz_data["train_epochs"]) == 1
     assert len(npz_data["eval_epochs"]) == 1
+    assert npz_data["eval_steps"][0]["eval_target"] == "model"
+    assert npz_data["eval_epochs"][0]["eval_target"] == "model"
 
     for filename in (
         "train_steps.jsonl",
@@ -92,8 +95,13 @@ def test_metrics_history_callback_can_record_loss_without_metrics_callback(tmp_p
     )
     trainer.latest_train_loss = 0.75
     callback.on_train_epoch_end(trainer)
+    trainer._current_eval_target = "ema"
+    trainer.latest_ema_eval_loss = 0.61
+    callback.on_eval_epoch_end(trainer)
     callback.on_training_run_end(trainer)
 
     data = np.load(tmp_path / "metrics" / "metrics_history.npz", allow_pickle=True)
     assert len(data["train_steps"]) == 1
     assert len(data["train_epochs"]) == 1
+    assert len(data["eval_epochs"]) == 1
+    assert data["eval_epochs"][0]["eval_target"] == "ema"

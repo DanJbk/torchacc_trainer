@@ -162,9 +162,13 @@ Core training keys include:
 - Schedule: `scheduler_name`, `scheduler_step_size`, `scheduler_gamma`, `warmup_epochs`, `warmup_start_factor`
 - Runtime: `num_epochs`, `batch_size`, `eval_batch_size`, `num_workers`, `seed`
 - Checkpointing: `checkpoint_every_n_epochs`, `resume_from_checkpoint`
-- EMA: `use_ema`, `ema_decay`, `ema_evaluate_during_training`
+- EMA: `use_ema`, `ema_decay`, `evaluate_model_every_n_epochs`, `evaluate_ema_model_every_n_epochs`
 - Task callbacks: `task_callbacks` (string list)
 - Loss override: `loss_name`, `loss_params`
+
+Eval metric namespaces are split:
+- base model: `model_eval_*`
+- EMA model: `ema_eval_*`
 
 Important TOML note:
 

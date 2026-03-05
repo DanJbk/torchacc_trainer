@@ -83,9 +83,11 @@ class MetricsHistoryCallback(TrainerCallback):
             running["loss"] = _to_float_loss(batch_output["loss"])
         if not running:
             return
+        eval_target = str(getattr(trainer, "_current_eval_target", "model")).lower()
         row = {
             "epoch": int(current_epoch(trainer)),
             "step_in_epoch": int(self._eval_step_in_epoch),
+            "eval_target": eval_target,
             **_to_float_dict(running),
         }
         self.eval_steps.append(row)
@@ -105,13 +107,18 @@ class MetricsHistoryCallback(TrainerCallback):
 
     def on_eval_epoch_end(self, trainer, **kwargs):
         final = dict(getattr(trainer, "epoch_eval_metrics", None) or {})
-        if not final and hasattr(trainer, "latest_eval_loss"):
-            final["loss"] = float(getattr(trainer, "latest_eval_loss", 0.0))
+        eval_target = str(getattr(trainer, "_current_eval_target", "model")).lower()
+        if not final:
+            if eval_target == "ema" and hasattr(trainer, "latest_ema_eval_loss"):
+                final["loss"] = float(getattr(trainer, "latest_ema_eval_loss", 0.0))
+            elif eval_target != "ema" and hasattr(trainer, "latest_model_eval_loss"):
+                final["loss"] = float(getattr(trainer, "latest_model_eval_loss", 0.0))
         if not final:
             return
         self.eval_epochs.append(
             {
                 "epoch": int(current_epoch(trainer)),
+                "eval_target": eval_target,
                 **_to_float_dict(final),
             }
         )

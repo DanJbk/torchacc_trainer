@@ -30,11 +30,11 @@ def test_optuna_callback_reports_once_per_epoch() -> None:
     trial = DummyTrial(prune=False)
     callback = OptunaTrialCallback(
         trial=trial,
-        metric_name="eval_loss_epoch",
+        metric_name="model_eval_loss_epoch",
         enable_pruning=True,
     )
     trainer = SimpleNamespace(
-        run_history=DummyRunHistory({"eval_loss_epoch": 0.123}, current_epoch=2),
+        run_history=DummyRunHistory({"model_eval_loss_epoch": 0.123}, current_epoch=2),
         epoch_eval_metrics={},
         callback_handler=SimpleNamespace(call_event=lambda *args, **kwargs: None),
         print=lambda *args, **kwargs: None,
@@ -50,11 +50,11 @@ def test_optuna_callback_prunes_and_triggers_interrupt_event() -> None:
     callback_events: list[str] = []
     callback = OptunaTrialCallback(
         trial=trial,
-        metric_name="eval_loss_epoch",
+        metric_name="model_eval_loss_epoch",
         enable_pruning=True,
     )
     trainer = SimpleNamespace(
-        run_history=DummyRunHistory({"eval_loss_epoch": 0.5}, current_epoch=1),
+        run_history=DummyRunHistory({"model_eval_loss_epoch": 0.5}, current_epoch=1),
         epoch_eval_metrics={},
         callback_handler=SimpleNamespace(
             call_event=lambda event, _trainer: callback_events.append(event)

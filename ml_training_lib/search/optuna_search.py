@@ -35,7 +35,7 @@ class OptunaSearchConfig:
     parameters: tuple[SearchParameterSpec, ...]
     n_trials: int = 20
     direction: str = "minimize"
-    metric_name: str = "eval_loss_epoch"
+    metric_name: str = "model_eval_loss_epoch"
     enable_pruning: bool = True
     study_name: str | None = None
     storage: str | None = None
@@ -124,7 +124,7 @@ def load_optuna_search_config(search_config_path: str) -> OptunaSearchConfig:
     if sampler not in {"tpe", "random"}:
         raise ValueError("sampler must be either 'tpe' or 'random'")
 
-    metric_name = str(raw.get("metric_name", "eval_loss_epoch")).strip()
+    metric_name = str(raw.get("metric_name", "model_eval_loss_epoch")).strip()
     if not metric_name:
         raise ValueError("metric_name must not be empty")
 
@@ -221,8 +221,10 @@ def _extract_metric(trainer: Any, metric_name: str) -> float:
     if isinstance(epoch_eval_metrics, dict) and metric_name in epoch_eval_metrics:
         return float(epoch_eval_metrics[metric_name])
 
-    if metric_name == "latest_eval_loss":
-        return float(getattr(trainer, "latest_eval_loss"))
+    if metric_name == "latest_model_eval_loss":
+        return float(getattr(trainer, "latest_model_eval_loss"))
+    if metric_name == "latest_ema_eval_loss":
+        return float(getattr(trainer, "latest_ema_eval_loss"))
 
     raise RuntimeError(f"Unable to resolve objective metric '{metric_name}' from trainer")
 

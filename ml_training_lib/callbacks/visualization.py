@@ -12,6 +12,10 @@ from ml_training_lib.visualization import (
 from .utils import current_epoch, is_local_process_zero
 
 
+def _skip_ema_eval(trainer) -> bool:
+    return str(getattr(trainer, "_current_eval_target", "model")).lower() == "ema"
+
+
 class ClassificationVisualizationCallback(TrainerCallback):
     def __init__(self, output_dir: Path, max_samples: int = 8) -> None:
         super().__init__()
@@ -20,9 +24,13 @@ class ClassificationVisualizationCallback(TrainerCallback):
         self._cached = None
 
     def on_eval_epoch_start(self, trainer, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         self._cached = None
 
     def on_eval_step_end(self, trainer, batch, batch_output, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         if self._cached is not None:
             return
         images, targets = batch
@@ -34,6 +42,8 @@ class ClassificationVisualizationCallback(TrainerCallback):
         )
 
     def on_eval_epoch_end(self, trainer, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         if not is_local_process_zero(trainer):
             return
         if self._cached is None:
@@ -52,9 +62,13 @@ class SegmentationVisualizationCallback(TrainerCallback):
         self._cached = None
 
     def on_eval_epoch_start(self, trainer, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         self._cached = None
 
     def on_eval_step_end(self, trainer, batch, batch_output, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         if self._cached is not None:
             return
         images, masks = batch
@@ -66,6 +80,8 @@ class SegmentationVisualizationCallback(TrainerCallback):
         )
 
     def on_eval_epoch_end(self, trainer, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         if not is_local_process_zero(trainer):
             return
         if self._cached is None:
@@ -83,9 +99,13 @@ class DiffusionVisualizationCallback(TrainerCallback):
         self._cached = None
 
     def on_eval_epoch_start(self, trainer, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         self._cached = None
 
     def on_eval_step_end(self, trainer, batch, batch_output, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         if self._cached is not None:
             return
         if not is_local_process_zero(trainer):
@@ -119,6 +139,8 @@ class DiffusionVisualizationCallback(TrainerCallback):
         )
 
     def on_eval_epoch_end(self, trainer, **kwargs):
+        if _skip_ema_eval(trainer):
+            return
         if not is_local_process_zero(trainer):
             return
         if self._cached is None:

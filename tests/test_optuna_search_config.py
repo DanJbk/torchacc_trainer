@@ -22,7 +22,7 @@ def test_load_optuna_search_config_parses_and_resolves_paths(tmp_path: Path) -> 
         training_config_path = "../training/classification.toml"
         n_trials = 7
         direction = "minimize"
-        metric_name = "eval_loss_epoch"
+        metric_name = "model_eval_loss_epoch"
         enable_pruning = true
 
         [[parameters]]
@@ -47,7 +47,7 @@ def test_load_optuna_search_config_parses_and_resolves_paths(tmp_path: Path) -> 
 
     assert cfg.training_config_path == training_path.resolve()
     assert cfg.n_trials == 7
-    assert cfg.metric_name == "eval_loss_epoch"
+    assert cfg.metric_name == "model_eval_loss_epoch"
     assert len(cfg.parameters) == 2
     assert cfg.parameters[0].target == "training"
     assert cfg.parameters[1].path == "params.hidden_channels"

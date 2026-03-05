@@ -3,6 +3,7 @@ from .checkpoint import (
     SaveModelWithMetadataCallback,
 )
 from .ema import StatefulModelEmaCallback
+from .eval_cadence import EvalCadenceCallback
 from .factory import build_task_callbacks
 from .health import TrainHealthCallback
 from .metrics import (
@@ -26,6 +27,7 @@ __all__ = [
     "build_task_callbacks",
     "DiffusionMetricsCallback",
     "DiffusionVisualizationCallback",
+    "EvalCadenceCallback",
     "EpochProgressCallback",
     "LogAndPrintMetricsCallback",
     "MetricsHistoryCallback",

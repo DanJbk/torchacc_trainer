@@ -11,6 +11,23 @@ def _update_run_history(trainer, prefix: str, metrics: dict) -> None:
         trainer.run_history.update_metric(f"{prefix}_{key}", float(value))
 
 
+def _eval_target(trainer) -> str:
+    target = str(getattr(trainer, "_current_eval_target", "model")).strip().lower()
+    return target if target in {"model", "ema"} else "model"
+
+
+def _store_eval_metrics(trainer, metrics: dict[str, float]) -> None:
+    target = _eval_target(trainer)
+    setattr(trainer, "epoch_eval_metrics", dict(metrics))
+    setattr(trainer, "running_eval_metrics", dict(metrics))
+    if target == "ema":
+        trainer.epoch_ema_eval_metrics = dict(metrics)
+        trainer.latest_ema_eval_loss = float(metrics.get("loss", 0.0))
+    else:
+        trainer.epoch_model_eval_metrics = dict(metrics)
+        trainer.latest_model_eval_loss = float(metrics.get("loss", 0.0))
+
+
 class ClassificationMetricsCallback(TrainerCallback, StatefulComponent):
     def __init__(self) -> None:
         super().__init__()
@@ -42,9 +59,9 @@ class ClassificationMetricsCallback(TrainerCallback, StatefulComponent):
         _update_run_history(trainer, "train", trainer.epoch_train_metrics)
 
     def on_eval_epoch_end(self, trainer, **kwargs):
-        trainer.epoch_eval_metrics = self.metrics.eval.snapshot()
-        trainer.latest_eval_loss = trainer.epoch_eval_metrics.get("loss", 0.0)
-        _update_run_history(trainer, "eval", trainer.epoch_eval_metrics)
+        eval_metrics = self.metrics.eval.snapshot()
+        _store_eval_metrics(trainer, eval_metrics)
+        _update_run_history(trainer, "eval", eval_metrics)
 
     def state_dict(self) -> dict[str, Any]:
         return {"metrics": self.metrics.state_dict()}
@@ -84,9 +101,9 @@ class SegmentationMetricsCallback(TrainerCallback, StatefulComponent):
         _update_run_history(trainer, "train", trainer.epoch_train_metrics)
 
     def on_eval_epoch_end(self, trainer, **kwargs):
-        trainer.epoch_eval_metrics = self.metrics.eval.snapshot()
-        trainer.latest_eval_loss = trainer.epoch_eval_metrics.get("loss", 0.0)
-        _update_run_history(trainer, "eval", trainer.epoch_eval_metrics)
+        eval_metrics = self.metrics.eval.snapshot()
+        _store_eval_metrics(trainer, eval_metrics)
+        _update_run_history(trainer, "eval", eval_metrics)
 
     def state_dict(self) -> dict[str, Any]:
         return {"metrics": self.metrics.state_dict()}
@@ -126,9 +143,9 @@ class DiffusionMetricsCallback(TrainerCallback, StatefulComponent):
         _update_run_history(trainer, "train", trainer.epoch_train_metrics)
 
     def on_eval_epoch_end(self, trainer, **kwargs):
-        trainer.epoch_eval_metrics = self.metrics.eval.snapshot()
-        trainer.latest_eval_loss = trainer.epoch_eval_metrics.get("loss", 0.0)
-        _update_run_history(trainer, "eval", trainer.epoch_eval_metrics)
+        eval_metrics = self.metrics.eval.snapshot()
+        _store_eval_metrics(trainer, eval_metrics)
+        _update_run_history(trainer, "eval", eval_metrics)
 
     def state_dict(self) -> dict[str, Any]:
         return {"metrics": self.metrics.state_dict()}

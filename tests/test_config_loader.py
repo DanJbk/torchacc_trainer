@@ -75,6 +75,8 @@ def test_load_configs_uses_warmup_defaults(tmp_path: Path) -> None:
 
     assert training_cfg.warmup_epochs == 0
     assert training_cfg.warmup_start_factor == 0.1
+    assert training_cfg.evaluate_model_every_n_epochs == 1
+    assert training_cfg.evaluate_ema_model_every_n_epochs == 2
 
 
 def test_load_configs_raises_on_task_mismatch(tmp_path: Path) -> None:
@@ -98,4 +100,54 @@ def test_load_configs_raises_on_task_mismatch(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValueError, match="Task mismatch"):
+        load_configs(str(train_path))
+
+
+def test_load_configs_raises_on_deprecated_ema_eval_key(tmp_path: Path) -> None:
+    train_path = tmp_path / "classification.toml"
+    model_path = tmp_path / "classification_model.toml"
+
+    _write_toml(
+        model_path,
+        """
+        task = "classification"
+        model_name = "simple_cnn"
+        """,
+    )
+    _write_toml(
+        train_path,
+        """
+        task = "classification"
+        model_config_path = "./classification_model.toml"
+        output_dir = "./runs"
+        ema_evaluate_during_training = true
+        """,
+    )
+
+    with pytest.raises(ValueError, match="no longer supported"):
+        load_configs(str(train_path))
+
+
+def test_load_configs_raises_on_negative_eval_cadence(tmp_path: Path) -> None:
+    train_path = tmp_path / "classification.toml"
+    model_path = tmp_path / "classification_model.toml"
+
+    _write_toml(
+        model_path,
+        """
+        task = "classification"
+        model_name = "simple_cnn"
+        """,
+    )
+    _write_toml(
+        train_path,
+        """
+        task = "classification"
+        model_config_path = "./classification_model.toml"
+        output_dir = "./runs"
+        evaluate_model_every_n_epochs = -1
+        """,
+    )
+
+    with pytest.raises(ValueError, match="must be >= 0"):
         load_configs(str(train_path))

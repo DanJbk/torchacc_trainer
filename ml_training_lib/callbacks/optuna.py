@@ -14,7 +14,7 @@ class OptunaTrialCallback(TrainerCallback):
     def __init__(
         self,
         trial: optuna.trial.Trial,
-        metric_name: str = "eval_loss_epoch",
+        metric_name: str = "model_eval_loss_epoch",
         enable_pruning: bool = True,
     ) -> None:
         super().__init__()
@@ -48,8 +48,16 @@ class OptunaTrialCallback(TrainerCallback):
             except (TypeError, ValueError):
                 return None
 
-        if self.metric_name == "latest_eval_loss":
-            latest_eval_loss = getattr(trainer, "latest_eval_loss", None)
+        if self.metric_name == "latest_model_eval_loss":
+            latest_eval_loss = getattr(trainer, "latest_model_eval_loss", None)
+            if latest_eval_loss is not None:
+                try:
+                    return self._to_float(latest_eval_loss)
+                except (TypeError, ValueError):
+                    return None
+
+        if self.metric_name == "latest_ema_eval_loss":
+            latest_eval_loss = getattr(trainer, "latest_ema_eval_loss", None)
             if latest_eval_loss is not None:
                 try:
                     return self._to_float(latest_eval_loss)

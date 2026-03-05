@@ -76,6 +76,10 @@ class TrainHealthCallback(TrainerCallback):
         for key, value in metrics.items():
             trainer.run_history.update_metric(f"{prefix}_{key}", float(value))
 
+    def _eval_target(self, trainer) -> str:
+        target = str(getattr(trainer, "_current_eval_target", "model")).strip().lower()
+        return target if target in {"model", "ema"} else "model"
+
     def on_train_epoch_start(self, trainer, **kwargs):
         self._reset_train_accumulators()
 
@@ -174,4 +178,14 @@ class TrainHealthCallback(TrainerCallback):
         merged = dict(current) if isinstance(current, dict) else {}
         merged.update(epoch_metrics)
         trainer.epoch_eval_metrics = merged
+        if self._eval_target(trainer) == "ema":
+            current_target = getattr(trainer, "epoch_ema_eval_metrics", {})
+            merged_target = dict(current_target) if isinstance(current_target, dict) else {}
+            merged_target.update(epoch_metrics)
+            trainer.epoch_ema_eval_metrics = merged_target
+        else:
+            current_target = getattr(trainer, "epoch_model_eval_metrics", {})
+            merged_target = dict(current_target) if isinstance(current_target, dict) else {}
+            merged_target.update(epoch_metrics)
+            trainer.epoch_model_eval_metrics = merged_target
         self._update_run_history(trainer, "eval", epoch_metrics)

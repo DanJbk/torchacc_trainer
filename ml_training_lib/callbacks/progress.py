@@ -55,6 +55,8 @@ class EpochProgressCallback(TrainerCallback):
         self.train_bar = None
 
     def on_eval_epoch_start(self, trainer, **kwargs):
+        if str(getattr(trainer, "_current_eval_target", "model")).lower() == "ema":
+            return
         if not is_local_process_zero(trainer):
             return
         epoch = current_epoch(trainer)
