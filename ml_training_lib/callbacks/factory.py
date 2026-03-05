@@ -9,6 +9,7 @@ from .metrics import (
     DiffusionMetricsCallback,
     SegmentationMetricsCallback,
 )
+from .metrics_history import MetricsHistoryCallback
 from .visualization import (
     ClassificationVisualizationCallback,
     DiffusionVisualizationCallback,
@@ -58,19 +59,26 @@ def _build_train_health(training_cfg: TrainingConfig, output_dir: Path) -> objec
     return TrainHealthCallback()
 
 
+def _build_metrics_history(training_cfg: TrainingConfig, output_dir: Path) -> object:
+    return MetricsHistoryCallback(output_dir=output_dir / "metrics")
+
+
 TASK_DEFAULT_CALLBACKS: dict[str, tuple[str, ...]] = {
     "classification": (
         "metrics_classification",
+        "metrics_history",
         "train_health",
         "visualization_classification",
     ),
     "segmentation": (
         "metrics_segmentation",
+        "metrics_history",
         "train_health",
         "visualization_segmentation",
     ),
     "diffusion": (
         "metrics_diffusion",
+        "metrics_history",
         "train_health",
         "visualization_diffusion",
     ),
@@ -88,6 +96,9 @@ TASK_CALLBACK_ORDER: tuple[str, ...] = (
 
     # Task-agnostic training health diagnostics (lr/step-time/throughput)
     "train_health",
+
+    # Task-agnostic persistence of step/epoch metrics for later plotting
+    "metrics_history",
 
     # Classification sample prediction plots
     "visualization_classification",
@@ -111,6 +122,9 @@ TASK_CALLBACK_CONSTRUCTORS: dict[str, CallbackConstructors] = {
     },
     "train_health": {
         ANY_TASK: _build_train_health,
+    },
+    "metrics_history": {
+        ANY_TASK: _build_metrics_history,
     },
     "visualization_classification": {
         "classification": _build_classification_visualization,

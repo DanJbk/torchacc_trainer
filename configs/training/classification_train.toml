@@ -15,7 +15,7 @@ warmup_epochs = 0
 warmup_start_factor = 0.1
 checkpoint_every_n_epochs = 1
 visualization_num_samples = 8
-task_callbacks = ["visualization_classification", "train_health", "metrics_classification"]
+task_callbacks = ["visualization_classification", "train_health", "metrics_history", "metrics_classification"]
 seed = 42
 
 # Optional loss constructor override
@@ -28,4 +28,4 @@ ema_decay = 0.99
 ema_evaluate_during_training = true
 
 # Example:
-# resume_from_checkpoint = "../../runs/classification/checkpoints/latest.pt"
+resume_from_checkpoint = "../../runs/classification_20260305_180206/checkpoints/latest.pt"

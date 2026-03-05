@@ -10,6 +10,7 @@ from .metrics import (
     DiffusionMetricsCallback,
     SegmentationMetricsCallback,
 )
+from .metrics_history import MetricsHistoryCallback
 from .optuna import OptunaTrialCallback
 from .progress import EpochProgressCallback
 from .visualization import (
@@ -27,6 +28,7 @@ __all__ = [
     "DiffusionVisualizationCallback",
     "EpochProgressCallback",
     "LogAndPrintMetricsCallback",
+    "MetricsHistoryCallback",
     "OptunaTrialCallback",
     "ResumeFromCheckpointCallback",
     "SaveModelWithMetadataCallback",

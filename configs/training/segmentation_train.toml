@@ -15,7 +15,7 @@ warmup_epochs = 0
 warmup_start_factor = 0.1
 checkpoint_every_n_epochs = 1
 visualization_num_samples = 4
-task_callbacks = ["metrics_segmentation", "train_health", "visualization_segmentation"]
+task_callbacks = ["metrics_segmentation", "train_health", "metrics_history", "visualization_segmentation"]
 seed = 42
 
 # Optional loss constructor override

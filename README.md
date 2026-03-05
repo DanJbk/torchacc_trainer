@@ -202,13 +202,19 @@ Callback composition has two layers:
 2. Task callbacks (`ml_training_lib/callbacks/factory.py`)
    - selected from `task_callbacks` strings
    - deterministic ordering via `TASK_CALLBACK_ORDER`
-   - wildcard (`"*"`) support for task-agnostic callbacks (for example `train_health`)
+- wildcard (`"*"`) support for task-agnostic callbacks (for example `train_health`)
 
 Current task callback names include:
 
 - `metrics_classification`, `metrics_segmentation`, `metrics_diffusion`
+- `metrics_history` (step/epoch metric persistence to `.npz` and `.jsonl`)
 - `visualization_classification`, `visualization_segmentation`, `visualization_diffusion`
 - `train_health`
+
+`metrics_history` writes to `runs/<task>_.../metrics/`:
+
+- `metrics_history.npz` (`train_steps`, `eval_steps`, `train_epochs`, `eval_epochs`)
+- `train_steps.jsonl`, `eval_steps.jsonl`, `train_epochs.jsonl`, `eval_epochs.jsonl`
 
 Optuna trial callback:
 

@@ -54,5 +54,13 @@ def test_default_callbacks_are_used_when_not_configured() -> None:
     assert names == [
         "DiffusionMetricsCallback",
         "TrainHealthCallback",
+        "MetricsHistoryCallback",
         "DiffusionVisualizationCallback",
     ]
+
+
+def test_task_agnostic_metrics_history_callback_supported_for_all_tasks() -> None:
+    cfg = _training_cfg(task="segmentation", callbacks=("metrics_history",))
+    callbacks = build_task_callbacks("segmentation", cfg, Path("runs/segmentation"))
+    names = [type(cb).__name__ for cb in callbacks]
+    assert names == ["MetricsHistoryCallback"]
