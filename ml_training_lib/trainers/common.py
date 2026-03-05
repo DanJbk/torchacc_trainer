@@ -2,6 +2,7 @@ from functools import partial
 from pathlib import Path
 import itertools
 import random
+from datetime import datetime
 from typing import Any
 
 import numpy as np
@@ -266,11 +267,52 @@ def build_scheduler_fn(training_cfg: TrainingConfig):
     )
 
 
+def _uniquify_output_dir(path: Path) -> Path:
+    if not path.exists():
+        return path
+    index = 1
+    while True:
+        candidate = path.with_name(f"{path.name}_{index:02d}")
+        if not candidate.exists():
+            return candidate
+        index += 1
+
+
+def resolve_output_dir(training_cfg: TrainingConfig) -> Path:
+    """
+    Resolve run output directory policy.
+
+    - Resume: write into the run directory that owns the checkpoint.
+    - Fresh run: when output_dir basename equals task name, create
+      <task>_YYYYMMDD_HHMMSS to avoid collisions.
+    """
+    configured_output_dir = Path(training_cfg.output_dir)
+    resume_checkpoint = training_cfg.resume_from_checkpoint
+
+    if resume_checkpoint is not None:
+        checkpoint_path = Path(resume_checkpoint)
+        resumed_output_dir = checkpoint_path.parent.parent
+        training_cfg.output_dir = resumed_output_dir
+        return resumed_output_dir
+
+    task_name = str(training_cfg.task).strip().lower()
+    if configured_output_dir.name.lower() == task_name:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        versioned_output_dir = configured_output_dir.with_name(f"{task_name}_{timestamp}")
+        versioned_output_dir = _uniquify_output_dir(versioned_output_dir)
+        training_cfg.output_dir = versioned_output_dir
+        return versioned_output_dir
+
+    training_cfg.output_dir = configured_output_dir
+    return configured_output_dir
+
+
 def build_common_callbacks(
     training_cfg: TrainingConfig,
     training_config_dict: dict[str, Any],
     model_config_dict: dict[str, Any],
     task_callbacks: tuple[Any, ...],
+    extra_callbacks: tuple[Any, ...] = (),
 ):
     callbacks = [
         MoveModulesToDeviceCallback,
@@ -278,6 +320,7 @@ def build_common_callbacks(
         PrintProgressCallback,
     ]
     callbacks.extend(task_callbacks)
+    callbacks.extend(extra_callbacks)
     if training_cfg.use_ema:
         callbacks.append(
             StatefulModelEmaCallback(

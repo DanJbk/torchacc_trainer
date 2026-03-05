@@ -46,6 +46,15 @@ Run diffusion:
 python diff_main.py configs/training/diffusion_train.toml
 ```
 
+Fresh runs are auto-versioned to avoid collisions.  
+Example: `runs/classification_20260305_142530`
+
+Run Optuna search:
+
+```bash
+python optuna_search.py configs/search/classification_optuna_search.toml
+```
+
 Note: `seg_main.py` currently loads a hardcoded config path in `seg_main.py`. If you want CLI path behavior, use the existing `parse_args()` lines there.
 
 ## How `pytorch-accelerated` Fits This Codebase
@@ -127,6 +136,9 @@ on_evaluation_run_end()
 `ml_training_lib/data`
 - MNIST dataset builders for all tasks.
 
+`ml_training_lib/search`
+- Optuna search config parsing and trial execution.
+
 `ml_training_lib/samplers`
 - DDPM sampling used by diffusion visualization callback.
 
@@ -198,6 +210,11 @@ Current task callback names include:
 - `visualization_classification`, `visualization_segmentation`, `visualization_diffusion`
 - `train_health`
 
+Optuna trial callback:
+
+- `OptunaTrialCallback` can be injected at runtime as an extra callback (used by `optuna_search.py`).
+- It reports the selected metric each eval epoch and can prune trials early.
+
 ## Loss System
 
 Losses are built from `ml_training_lib/losses/factory.py`.
@@ -233,7 +250,13 @@ Checkpoint callback stores:
 - training and model configs (as dictionaries)
 - epoch index
 - latest losses and epoch metrics
+- git working-tree metadata (`git_branch`, `git_commit`, dirty flag, diff hashes)
 - callback component states (`StatefulComponent`)
+
+Run directory policy:
+
+- Fresh run: if `output_dir` basename matches task name (`classification`, `segmentation`, `diffusion`), it is expanded to `<task>_YYYYMMDD_HHMMSS`.
+- Resume run: if `resume_from_checkpoint` is set, output directory is inferred from the checkpoint path so resumed artifacts continue in the same run folder.
 
 Files under `runs/<task>/checkpoints`:
 
@@ -241,7 +264,47 @@ Files under `runs/<task>/checkpoints`:
 - `epoch_<n>.pt` (periodic save)
 - `best.pt` (best watched eval metric)
 
+Additional run-root artifacts under `runs/<task>_.../`:
+
+- `code_state.diff` (if unstaged tracked changes exist)
+- `code_state_staged.diff` (if staged changes exist)
+- `code_state_untracked.txt` (if untracked files exist)
+
+Safety guard:
+
+- If any git artifact payload exceeds 100 MB, training aborts with a clear error.
+
+To re-apply tracked-file diffs later:
+
+- `git apply runs/<task>_.../code_state.diff`
+- `git apply runs/<task>_.../code_state_staged.diff`
+
 Resume is done by setting `resume_from_checkpoint` in training TOML.
+
+## Optuna Search
+
+`optuna_search.py` runs hyperparameter search for any task by loading:
+
+1. Base training/model TOMLs (via `training_config_path`)
+2. A search-space TOML (`configs/search/*.toml`) with `[[parameters]]`
+
+Each parameter entry can target either:
+
+- `target = "training"` (example path: `learning_rate`)
+- `target = "model"` (example path: `params.hidden_channels`)
+
+Supported distributions:
+
+- `float` (`low`, `high`, optional `log`, optional `step`)
+- `int` (`low`, `high`, optional `log` or `step`)
+- `categorical` (`choices`)
+
+During each trial, `OptunaTrialCallback` is added to the trainer to report/prune based on `metric_name`.
+
+Optuna output layout:
+
+- Search root: `<task>_search_YYYYMMDD_HHMMSS`
+- Per trial: `trial_0000`, `trial_0001`, ...
 
 ## Task Details
 

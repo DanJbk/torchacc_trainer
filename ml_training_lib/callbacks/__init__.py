@@ -10,6 +10,7 @@ from .metrics import (
     DiffusionMetricsCallback,
     SegmentationMetricsCallback,
 )
+from .optuna import OptunaTrialCallback
 from .progress import EpochProgressCallback
 from .visualization import (
     ClassificationVisualizationCallback,
@@ -25,11 +26,12 @@ __all__ = [
     "DiffusionMetricsCallback",
     "DiffusionVisualizationCallback",
     "EpochProgressCallback",
+    "LogAndPrintMetricsCallback",
+    "OptunaTrialCallback",
     "ResumeFromCheckpointCallback",
     "SaveModelWithMetadataCallback",
     "SegmentationMetricsCallback",
     "SegmentationVisualizationCallback",
     "StatefulModelEmaCallback",
-    "PrintMetricsCallback",
     "TrainHealthCallback",
 ]

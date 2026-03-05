@@ -1,0 +1,31 @@
+task = "classification"
+model_config_path = "../models/classification_mnist.toml"
+output_dir = "../../runs/classification"
+
+num_epochs = 5
+batch_size = 64
+eval_batch_size = 128
+learning_rate = 0.001
+weight_decay = 0.0
+num_workers = 2
+scheduler_name = "step_lr"
+scheduler_step_size = 2
+scheduler_gamma = 0.5
+warmup_epochs = 0
+warmup_start_factor = 0.1
+checkpoint_every_n_epochs = 1
+visualization_num_samples = 8
+task_callbacks = ["visualization_classification", "train_health", "metrics_classification"]
+seed = 42
+
+# Optional loss constructor override
+# loss_name = "cross_entropy"
+# loss_params = { label_smoothing = 0.1 }
+
+# EMA options
+use_ema = false
+ema_decay = 0.99
+ema_evaluate_during_training = true
+
+# Example:
+# resume_from_checkpoint = "../../runs/classification/checkpoints/latest.pt"

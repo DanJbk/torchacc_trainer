@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Any
 
 import torch
@@ -14,6 +13,7 @@ from .common import (
     build_common_callbacks,
     build_optimizer,
     build_scheduler_fn,
+    resolve_output_dir,
     seed_everything,
 )
 
@@ -46,11 +46,13 @@ def run_segmentation_training(
     model_cfg: ModelConfig,
     training_config_dict: dict[str, Any],
     model_config_dict: dict[str, Any],
+    extra_callbacks: tuple[Any, ...] = (),
 ) -> SegmentationTrainer:
     seed_everything(training_cfg.seed)
 
-    output_dir = Path(training_cfg.output_dir)
+    output_dir = resolve_output_dir(training_cfg)
     output_dir.mkdir(parents=True, exist_ok=True)
+    training_config_dict["output_dir"] = str(output_dir)
 
     datasets = get_segmentation_datasets(data_root=str(output_dir / "datasets"))
     model = build_model(model_cfg)
@@ -68,6 +70,7 @@ def run_segmentation_training(
         training_config_dict=training_config_dict,
         model_config_dict=model_config_dict,
         task_callbacks=task_callbacks,
+        extra_callbacks=extra_callbacks,
     )
 
     trainer = SegmentationTrainer(

@@ -74,7 +74,7 @@ def test_classification_training_smoke(monkeypatch: pytest.MonkeyPatch, tmp_path
         model_config_dict={"task": "classification", "model_name": "simple_cnn"},
     )
 
-    checkpoint_dir = output_dir / "checkpoints"
+    checkpoint_dir = Path(training_cfg.output_dir) / "checkpoints"
     assert (checkpoint_dir / "latest.pt").exists()
     assert (checkpoint_dir / "epoch_1.pt").exists()
     assert (checkpoint_dir / "best.pt").exists()
@@ -116,7 +116,7 @@ def test_segmentation_training_smoke(monkeypatch: pytest.MonkeyPatch, tmp_path: 
         model_config_dict={"task": "segmentation", "model_name": "simple_segnet"},
     )
 
-    checkpoint_dir = output_dir / "checkpoints"
+    checkpoint_dir = Path(training_cfg.output_dir) / "checkpoints"
     assert (checkpoint_dir / "latest.pt").exists()
     assert (checkpoint_dir / "epoch_1.pt").exists()
     assert (checkpoint_dir / "best.pt").exists()
@@ -156,7 +156,7 @@ def test_diffusion_training_smoke(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
         model_config_dict={"task": "diffusion", "model_name": "simple_denoiser"},
     )
 
-    checkpoint_dir = output_dir / "checkpoints"
+    checkpoint_dir = Path(training_cfg.output_dir) / "checkpoints"
     assert (checkpoint_dir / "latest.pt").exists()
     assert (checkpoint_dir / "epoch_1.pt").exists()
     assert (checkpoint_dir / "best.pt").exists()

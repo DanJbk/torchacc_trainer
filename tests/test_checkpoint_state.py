@@ -5,6 +5,7 @@ from pytorch_accelerated.callbacks import TrainerCallback
 
 from ml_training_lib.callbacks.checkpoint import (
     SaveModelWithMetadataCallback,
+    _capture_git_state,
     _collect_component_states,
     _restore_component_states,
 )
@@ -67,4 +68,72 @@ def test_checkpoint_metadata_contains_component_states() -> None:
     assert metadata["train_batches_completed_in_epoch"] == 9
     assert metadata["training_config"] == {"task": "classification"}
     assert metadata["model_config"] == {"model_name": "simple_cnn"}
+    assert metadata["git_state"] == {}
     assert metadata["component_states"] == {"callback::DummyStatefulCallback": {"value": 13}}
+
+
+def test_capture_git_state_writes_diff_artifacts(monkeypatch, tmp_path: Path) -> None:
+    outputs = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): "main\n",
+        ("rev-parse", "HEAD"): "abc123\n",
+        ("diff", "--binary", "HEAD"): "diff --git a/a b/a\n",
+        ("diff", "--cached", "--binary"): "",
+        ("ls-files", "--others", "--exclude-standard"): "new_file.py\n",
+    }
+
+    def _fake_git_output(_repo_dir: Path, *args: str) -> str | None:
+        return outputs.get(args)
+
+    monkeypatch.setattr(
+        "ml_training_lib.callbacks.checkpoint._git_output",
+        _fake_git_output,
+    )
+
+    state = _capture_git_state(
+        checkpoint_dir=tmp_path / "checkpoints",
+        write_artifacts=True,
+        repo_dir=tmp_path,
+    )
+
+    assert state["git_branch"] == "main"
+    assert state["git_commit"] == "abc123"
+    assert state["git_is_dirty"] is True
+    assert state["git_untracked_count"] == 1
+    assert state["git_head_diff_file"] is not None
+    assert state["git_untracked_file"] is not None
+    assert Path(state["git_head_diff_file"]).exists()
+    assert Path(state["git_untracked_file"]).exists()
+
+
+def test_capture_git_state_raises_when_artifact_too_large(monkeypatch, tmp_path: Path) -> None:
+    outputs = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): "main\n",
+        ("rev-parse", "HEAD"): "abc123\n",
+        ("diff", "--binary", "HEAD"): "x" * 11,
+        ("diff", "--cached", "--binary"): "",
+        ("ls-files", "--others", "--exclude-standard"): "",
+    }
+
+    def _fake_git_output(_repo_dir: Path, *args: str) -> str | None:
+        return outputs.get(args)
+
+    monkeypatch.setattr(
+        "ml_training_lib.callbacks.checkpoint._git_output",
+        _fake_git_output,
+    )
+    monkeypatch.setattr(
+        "ml_training_lib.callbacks.checkpoint.MAX_GIT_ARTIFACT_BYTES",
+        10,
+    )
+
+    try:
+        _capture_git_state(
+            checkpoint_dir=tmp_path / "checkpoints",
+            write_artifacts=True,
+            repo_dir=tmp_path,
+        )
+    except RuntimeError as exc:
+        assert "exceeds limit" in str(exc)
+        assert "code_state.diff" in str(exc)
+    else:
+        raise AssertionError("Expected RuntimeError for oversized git artifact")

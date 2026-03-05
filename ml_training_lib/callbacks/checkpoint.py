@@ -1,5 +1,7 @@
 from dataclasses import replace
+import hashlib
 from pathlib import Path
+import subprocess
 from typing import Any
 
 import torch
@@ -7,6 +9,109 @@ from pytorch_accelerated.callbacks import SaveBestModelCallback, TrainerCallback
 
 from ml_training_lib.state import StatefulComponent
 from .utils import current_epoch, is_local_process_zero
+
+MAX_GIT_ARTIFACT_BYTES = 100 * 1024 * 1024
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _git_output(repo_dir: Path, *args: str) -> str | None:
+    try:
+        completed = subprocess.run(
+            ["git", *args],
+            cwd=repo_dir,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return None
+    if completed.returncode != 0:
+        return None
+    return completed.stdout
+
+
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _capture_git_state(
+    checkpoint_dir: Path,
+    write_artifacts: bool = True,
+    repo_dir: Path | None = None,
+) -> dict[str, Any]:
+    root = repo_dir or Path(__file__).resolve().parents[2]
+
+    branch = _git_output(root, "rev-parse", "--abbrev-ref", "HEAD")
+    commit = _git_output(root, "rev-parse", "HEAD")
+    head_diff = _git_output(root, "diff", "--binary", "HEAD")
+    staged_diff = _git_output(root, "diff", "--cached", "--binary")
+    untracked = _git_output(root, "ls-files", "--others", "--exclude-standard")
+
+    branch_name = branch.strip() if branch is not None else None
+    commit_hash = commit.strip() if commit is not None else None
+    head_diff_text = head_diff if head_diff is not None else ""
+    staged_diff_text = staged_diff if staged_diff is not None else ""
+    untracked_text = untracked if untracked is not None else ""
+
+    artifact_payloads = {
+        "code_state.diff": head_diff_text,
+        "code_state_staged.diff": staged_diff_text,
+        "code_state_untracked.txt": untracked_text,
+    }
+    oversized_artifacts: list[str] = []
+    for artifact_name, payload in artifact_payloads.items():
+        size_bytes = len(payload.encode("utf-8"))
+        if size_bytes > MAX_GIT_ARTIFACT_BYTES:
+            oversized_artifacts.append(
+                f"{artifact_name}={size_bytes} bytes"
+            )
+    if oversized_artifacts:
+        raise RuntimeError(
+            "Git artifact size exceeds limit of "
+            f"{MAX_GIT_ARTIFACT_BYTES} bytes: {', '.join(oversized_artifacts)}"
+        )
+
+    head_diff_hash = _sha256_text(head_diff_text)
+    staged_diff_hash = _sha256_text(staged_diff_text)
+    untracked_hash = _sha256_text(untracked_text)
+
+    has_untracked = bool(untracked_text.strip())
+    is_dirty = bool(head_diff_text or staged_diff_text or has_untracked)
+
+    head_diff_path: str | None = None
+    staged_diff_path: str | None = None
+    untracked_path: str | None = None
+    if write_artifacts:
+        run_dir = checkpoint_dir.parent
+        if head_diff_text:
+            path = run_dir / "code_state.diff"
+            _write_text(path, head_diff_text)
+            head_diff_path = str(path)
+        if staged_diff_text:
+            path = run_dir / "code_state_staged.diff"
+            _write_text(path, staged_diff_text)
+            staged_diff_path = str(path)
+        if has_untracked:
+            path = run_dir / "code_state_untracked.txt"
+            _write_text(path, untracked_text)
+            untracked_path = str(path)
+
+    return {
+        "git_branch": branch_name,
+        "git_commit": commit_hash,
+        "git_is_dirty": is_dirty,
+        "git_diff_head_sha256": head_diff_hash,
+        "git_diff_staged_sha256": staged_diff_hash,
+        "git_untracked_sha256": untracked_hash,
+        "git_untracked_count": len([line for line in untracked_text.splitlines() if line.strip()]),
+        "git_head_diff_file": head_diff_path,
+        "git_staged_diff_file": staged_diff_path,
+        "git_untracked_file": untracked_path,
+    }
 
 
 def _save_checkpoint_file(
@@ -153,6 +258,7 @@ class SaveModelWithMetadataCallback(SaveBestModelCallback, StatefulComponent):
         self.save_every_n_epochs = max(int(save_every_n_epochs), 1)
         self.training_config_dict = dict(training_config_dict)
         self.model_config_dict = dict(model_config_dict)
+        self.git_state: dict[str, Any] = {}
 
         super().__init__(
             save_path=str(checkpoint_dir / "best.pt"),
@@ -177,7 +283,16 @@ class SaveModelWithMetadataCallback(SaveBestModelCallback, StatefulComponent):
     def on_training_run_start(self, trainer, **kwargs):
         super().on_training_run_start(trainer, **kwargs)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        self.git_state = _capture_git_state(
+            checkpoint_dir=self.checkpoint_dir,
+            write_artifacts=is_local_process_zero(trainer),
+        )
         trainer.print(f"checkpoint_callback: saving checkpoints to {self.checkpoint_dir}")
+        if self.git_state.get("git_is_dirty"):
+            trainer.print(
+                "checkpoint_callback: working tree is dirty. "
+                "Saved code diff artifacts in the run directory."
+            )
 
     def _metadata(self, trainer: Any) -> dict[str, Any]:
         return {
@@ -192,6 +307,7 @@ class SaveModelWithMetadataCallback(SaveBestModelCallback, StatefulComponent):
             ),
             "training_config": self.training_config_dict,
             "model_config": self.model_config_dict,
+            "git_state": dict(self.git_state),
             "component_states": _collect_component_states(trainer),
         }
 

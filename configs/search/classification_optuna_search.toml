@@ -1,0 +1,36 @@
+training_config_path = "../training/classification_train.toml"
+study_name = "classification_mnist_search"
+direction = "minimize"
+n_trials = 20
+metric_name = "eval_loss_epoch"
+enable_pruning = true
+sampler = "tpe"
+seed = 42
+n_jobs = 1
+
+[[parameters]]
+target = "training"
+path = "learning_rate"
+distribution = "float"
+low = 0.00001
+high = 0.01
+log = true
+
+[[parameters]]
+target = "training"
+path = "weight_decay"
+distribution = "float"
+low = 0.0
+high = 0.01
+
+[[parameters]]
+target = "training"
+path = "batch_size"
+distribution = "categorical"
+choices = [32, 64, 128]
+
+[[parameters]]
+target = "model"
+path = "params.num_classes"
+distribution = "categorical"
+choices = [10]
