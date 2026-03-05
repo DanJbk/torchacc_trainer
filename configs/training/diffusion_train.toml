@@ -2,7 +2,7 @@ task = "diffusion"
 model_config_path = "../models/diffusion_mnist.toml"
 output_dir = "../../runs/diffusion"
 
-num_epochs = 20
+num_epochs = 50
 batch_size = 64
 eval_batch_size = 128
 learning_rate = 0.001
@@ -24,10 +24,10 @@ seed = 42
 # loss_params = { reduction = "mean" }
 
 # EMA options
-use_ema = false
+use_ema = true
 ema_decay = 0.99
 ema_evaluate_during_training = true
 
 # Example:
-# resume_from_checkpoint = "../../runs/diffusion/checkpoints/latest.pt"
+# resume_from_checkpoint = "../../runs/diffusion_20260305_181711/checkpoints/latest.pt"
 # resume_from_checkpoint = "../../runs/diffusion/checkpoints/best.pt"

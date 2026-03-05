@@ -208,7 +208,7 @@ Current task callback names include:
 
 - `metrics_classification`, `metrics_segmentation`, `metrics_diffusion`
 - `metrics_history` (step/epoch metric persistence to `.npz` and `.jsonl`)
-- `visualization_classification`, `visualization_segmentation`, `visualization_diffusion`
+- `visualization_classification`, `visualization_segmentation`, `visualization_diffusion` (includes pure-noise DDPM sampling panel)
 - `train_health`
 
 `metrics_history` writes to `runs/<task>_.../metrics/`:
