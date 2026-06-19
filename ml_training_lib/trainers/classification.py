@@ -4,7 +4,7 @@ import torch
 
 from ml_training_lib.callbacks import build_task_callbacks
 from ml_training_lib.config import ModelConfig, TrainingConfig
-from ml_training_lib.data import get_classification_datasets
+from ml_training_lib.data import get_mnist_classification_dataset
 from ml_training_lib.losses import build_loss
 from ml_training_lib.models import build_model
 
@@ -54,7 +54,7 @@ def run_classification_training(
     output_dir.mkdir(parents=True, exist_ok=True)
     training_config_dict["output_dir"] = str(output_dir)
 
-    datasets = get_classification_datasets(data_root=str(output_dir / "datasets"))
+    datasets = get_mnist_classification_dataset(data_root=str(output_dir / "datasets"))
     model = build_model(model_cfg)
     optimizer = build_optimizer(model, training_cfg)
     loss_func = build_loss(training_cfg)

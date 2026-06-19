@@ -4,35 +4,13 @@ import torch.nn as nn
 
 from ml_training_lib.config import TrainingConfig
 
-LossBuilder = Callable[[dict[str, Any]], nn.Module]
 
-
-def _build_cross_entropy(params: dict[str, Any]) -> nn.Module:
-    return nn.CrossEntropyLoss(**params)
-
-
-def _build_bce_with_logits(params: dict[str, Any]) -> nn.Module:
-    return nn.BCEWithLogitsLoss(**params)
-
-
-def _build_mse(params: dict[str, Any]) -> nn.Module:
-    return nn.MSELoss(**params)
-
-
-def _build_l1(params: dict[str, Any]) -> nn.Module:
-    return nn.L1Loss(**params)
-
-
-def _build_smooth_l1(params: dict[str, Any]) -> nn.Module:
-    return nn.SmoothL1Loss(**params)
-
-
-LOSS_BUILDERS: dict[str, LossBuilder] = {
-    "cross_entropy": _build_cross_entropy,
-    "bce_with_logits": _build_bce_with_logits,
-    "mse": _build_mse,
-    "l1": _build_l1,
-    "smooth_l1": _build_smooth_l1,
+LOSS_BUILDERS: dict[str, type[nn.Module]] = {
+    "cross_entropy": nn.CrossEntropyLoss,
+    "bce_with_logits": nn.BCEWithLogitsLoss,
+    "mse": nn.MSELoss,
+    "l1": nn.L1Loss,
+    "smooth_l1": nn.SmoothL1Loss,
 }
 
 
@@ -59,6 +37,6 @@ def build_loss(training_cfg: TrainingConfig) -> nn.Module:
 
     params = dict(training_cfg.loss_params)
     try:
-        return builder(params)
+        return builder(**params)
     except TypeError as exc:
         raise ValueError(f"Invalid loss_params for loss '{loss_name}': {params}") from exc

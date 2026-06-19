@@ -1,8 +1,11 @@
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import matplotlib
+
 import torch
 
+matplotlib.use("Agg")
 
 def save_classification_visualization(
     images: torch.Tensor,

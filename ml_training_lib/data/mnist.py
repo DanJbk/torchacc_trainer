@@ -47,7 +47,7 @@ def _base_mnist(root: Path, train: bool):
     )
 
 
-def get_classification_datasets(data_root: str = "./datasets") -> MNISTDatasets:
+def get_mnist_classification_dataset(data_root: str = "./datasets") -> MNISTDatasets:
     root = Path(data_root)
     return MNISTDatasets(
         train=_base_mnist(root=root, train=True),
@@ -55,7 +55,7 @@ def get_classification_datasets(data_root: str = "./datasets") -> MNISTDatasets:
     )
 
 
-def get_segmentation_datasets(data_root: str = "./datasets") -> MNISTDatasets:
+def get_mnist_segmentation_datasets(data_root: str = "./datasets") -> MNISTDatasets:
     root = Path(data_root)
     train_base = _base_mnist(root=root, train=True)
     eval_base = _base_mnist(root=root, train=False)
@@ -65,7 +65,7 @@ def get_segmentation_datasets(data_root: str = "./datasets") -> MNISTDatasets:
     )
 
 
-def get_diffusion_datasets(data_root: str = "./datasets") -> MNISTDatasets:
+def get_mnist_diffusion_datasets(data_root: str = "./datasets") -> MNISTDatasets:
     root = Path(data_root)
     train_base = _base_mnist(root=root, train=True)
     eval_base = _base_mnist(root=root, train=False)

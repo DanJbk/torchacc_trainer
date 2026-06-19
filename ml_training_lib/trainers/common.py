@@ -3,7 +3,7 @@ from pathlib import Path
 import itertools
 import random
 from datetime import datetime
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import torch
@@ -25,7 +25,7 @@ from ml_training_lib.callbacks import (
     StatefulModelEmaCallback,
 )
 from ml_training_lib.config import TrainingConfig
-
+from torch.optim.lr_scheduler import LRScheduler
 
 def seed_everything(seed: int) -> None:
     random.seed(seed)
@@ -186,11 +186,11 @@ def build_optimizer(model: torch.nn.Module, training_cfg: TrainingConfig) -> tor
 
 def _build_step_lr_scheduler(
     optimizer: torch.optim.Optimizer,
-    scheduler_step_size_epochs: int,
+    step_size: int,
     scheduler_gamma: float,
     steps_per_epoch: int,
 ):
-    step_size = max(int(scheduler_step_size_epochs) * max(int(steps_per_epoch), 1), 1)
+    step_size = max(int(step_size) * max(int(steps_per_epoch), 1), 1)
     return StepLR(optimizer=optimizer, step_size=step_size, gamma=scheduler_gamma)
 
 
@@ -203,11 +203,18 @@ def _build_exponential_scheduler(
     return ExponentialLR(optimizer=optimizer, gamma=step_gamma)
 
 
+def _build_cosine_scheduler(
+    optimizer: torch.optim.Optimizer,
+    num_epochs: int,
+    steps_per_epoch: int,
+):
+    total_steps = max(num_epochs * max(steps_per_epoch, 1), 1)
+    return CosineAnnealingLR(optimizer=optimizer, T_max=total_steps)
+
 def _build_scheduler_with_optional_warmup(
     optimizer: torch.optim.Optimizer,
     scheduler_name: str,
-    scheduler_step_size_epochs: int,
-    scheduler_gamma: float,
+    scheduler_params: dict[str, Any],
     num_epochs: int,
     steps_per_epoch: int,
     warmup_epochs: int,
@@ -217,25 +224,23 @@ def _build_scheduler_with_optional_warmup(
     total_steps = max(int(num_epochs) * steps_per_epoch, 1)
     warmup_steps = max(int(warmup_epochs) * steps_per_epoch, 0)
     warmup_steps = min(warmup_steps, max(total_steps - 1, 0))
+    
+    lr_schedulers_constructors: dict[str, Callable[..., LRScheduler]] = {
+        "step_lr": _build_step_lr_scheduler,
+        "cosine": _build_cosine_scheduler,
+        "exponential": _build_exponential_scheduler
+    }
 
-    if scheduler_name == "step_lr":
-        base_scheduler = _build_step_lr_scheduler(
-            optimizer=optimizer,
-            scheduler_step_size_epochs=scheduler_step_size_epochs,
-            scheduler_gamma=scheduler_gamma,
-            steps_per_epoch=steps_per_epoch,
-        )
-    elif scheduler_name == "cosine":
-        cosine_steps = max(total_steps - warmup_steps, 1)
-        base_scheduler = CosineAnnealingLR(optimizer=optimizer, T_max=cosine_steps)
-    elif scheduler_name == "exponential":
-        base_scheduler = _build_exponential_scheduler(
-            optimizer=optimizer,
-            scheduler_gamma=scheduler_gamma,
-            steps_per_epoch=steps_per_epoch,
-        )
-    else:
+    base_scheduler_factory = lr_schedulers_constructors.get(scheduler_name, None)
+
+    if base_scheduler_factory is None:
         raise ValueError(f"Unsupported scheduler_name: {scheduler_name}")
+
+    base_scheduler = base_scheduler_factory(
+        optimizer=optimizer,
+        steps_per_epoch=steps_per_epoch,
+        **scheduler_params,
+    )
 
     if warmup_steps <= 0:
         return base_scheduler
@@ -247,6 +252,7 @@ def _build_scheduler_with_optional_warmup(
         end_factor=1.0,
         total_iters=warmup_steps,
     )
+
     return SequentialLR(
         optimizer=optimizer,
         schedulers=[warmup_scheduler, base_scheduler],
@@ -258,8 +264,7 @@ def build_scheduler_fn(training_cfg: TrainingConfig):
     return partial(
         _build_scheduler_with_optional_warmup,
         scheduler_name=training_cfg.scheduler_name,
-        scheduler_step_size_epochs=training_cfg.scheduler_step_size,
-        scheduler_gamma=training_cfg.scheduler_gamma,
+        scheduler_params=training_cfg.scheduler_params,
         num_epochs=TrainerPlaceholderValues.NUM_EPOCHS,
         steps_per_epoch=TrainerPlaceholderValues.NUM_UPDATE_STEPS_PER_EPOCH,
         warmup_epochs=training_cfg.warmup_epochs,

@@ -2,9 +2,9 @@ import torch.nn as nn
 
 from ml_training_lib.config import ModelConfig
 
-from .classification import SimpleClassificationCNN
-from .diffusion import SimpleDiffusionDenoiser
-from .segmentation import SimpleSegmentationNet
+from .simple_classification_model import SimpleClassificationCNN
+from .simple_diffusion_model import SimpleDiffusionDenoiser
+from .simple_segmentation_model import SimpleSegmentationNet
 
 
 def build_model(model_cfg: ModelConfig) -> nn.Module:

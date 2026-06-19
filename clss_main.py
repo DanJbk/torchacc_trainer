@@ -6,7 +6,13 @@ from ml_training_lib.trainers import run_classification_training
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Launch classification training")
-    parser.add_argument("training_config_path", type=str, help="Path to training TOML config")
+    parser.add_argument(
+        "training_config_path", 
+        type=str, 
+        help="Path to training TOML config", 
+        default=r"C:\Users\User\Documents\home\9. programming\torch_trainer\torchacc_trainer\configs\training\classification_train.toml",
+        nargs="?"
+    )
     return parser.parse_args()
 
 

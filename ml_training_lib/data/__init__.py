@@ -1,13 +1,13 @@
 from .mnist import (
     MNISTDatasets,
-    get_classification_datasets,
-    get_diffusion_datasets,
-    get_segmentation_datasets,
+    get_mnist_classification_dataset,
+    get_mnist_diffusion_datasets,
+    get_mnist_segmentation_datasets,
 )
 
 __all__ = [
     "MNISTDatasets",
-    "get_classification_datasets",
-    "get_diffusion_datasets",
-    "get_segmentation_datasets",
+    "get_mnist_classification_dataset",
+    "get_mnist_diffusion_datasets",
+    "get_mnist_segmentation_datasets",
 ]
